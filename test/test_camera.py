@@ -7,26 +7,56 @@ import time
 class CameraTestNode(Node):
     def __init__(self):
         super().__init__('jetrick_camera_verification_node')
-        # Use default MobileNet SSD (downloads automatically on start)
-        self.camera = Camera(ros_node=self, enable_nn=True, rgb_width=300, rgb_height=300, fps=15.0)
-        self.get_logger().info("Jetrick Camera interface successfully initialized!")
+        # Initialize camera with ALL outputs enabled
+        # Also enable IR projectors at a safe test setting (e.g. 50mA dot, 100mA flood)
+        self.camera = Camera(
+            self,
+            enable_nn=True,
+            rgb_width=300,
+            rgb_height=300,
+            fps=15.0,
+            enable_depth=True,
+            enable_mono=True,
+            enable_imu=True,
+            ir_dot_brightness=100,
+            ir_flood_brightness=100
+        )
+        self.get_logger().info("Jetrick Camera interface successfully initialized with all topics!")
 
 def main(args=None):
     rclpy.init(args=args)
     node = CameraTestNode()
 
-    print("\n--- Streaming Live OAK-D Pro Camera & Detections (Press Ctrl+C to Stop) ---")
+    print("\n--- Streaming Live OAK-D Pro Camera Multi-Sensor Suite (Press Ctrl+C to Stop) ---")
     try:
         while rclpy.ok():
             rclpy.spin_once(node, timeout_sec=0.1)
 
-            frame = node.camera.get_latest_frame()
+            # Retrieve frames
+            color = node.camera.get_latest_frame()
+            left = node.camera.get_latest_left_frame()
+            right = node.camera.get_latest_right_frame()
+            depth = node.camera.get_latest_depth_frame()
+            imu = node.camera.get_latest_imu_data()
             detections = node.camera.get_latest_detections()
 
-            frame_info = f"Frame: {frame.shape}" if frame is not None else "Frame: None"
-            det_info = f"Detections Count: {len(detections)}"
+            # Format status lines
+            color_str = f"Color: {color.shape}" if color is not None else "Color: None"
+            left_str = f"Left: {left.shape}" if left is not None else "Left: None"
+            right_str = f"Right: {right.shape}" if right is not None else "Right: None"
+            depth_str = f"Depth: {depth.shape}" if depth is not None else "Depth: None"
+            
+            # Format IMU status
+            if imu is not None:
+                accel = imu.linear_acceleration
+                gyro = imu.angular_velocity
+                quat = imu.orientation
+                imu_str = f"IMU (Accel: [{accel.x:.2f}, {accel.y:.2f}, {accel.z:.2f}] | Gyro: [{gyro.x:.2f}, {gyro.y:.2f}, {gyro.z:.2f}])"
+            else:
+                imu_str = "IMU: None"
 
-            print(f"{frame_info} | {det_info}", end="\r")
+            print(f"{color_str} | {left_str} | {right_str} | {depth_str} | Detections: {len(detections)}")
+            print(f"  {imu_str}", end="\033[A\r") # Move carriage up and carriage return to overwrite
 
             if detections:
                 print(f"\n--- Detected Objects ({len(detections)}) ---")
@@ -40,7 +70,7 @@ def main(args=None):
             time.sleep(0.1)
 
     except KeyboardInterrupt:
-        print("\nShutting down camera verification script...")
+        print("\n\nShutting down camera verification script...")
     finally:
         node.destroy_node()
         rclpy.shutdown()
