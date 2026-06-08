@@ -4,7 +4,7 @@
 
 #include <jetrick_imu/bno055/bno055_i2c_driver.h>
 
-namespace imu_bno055 {
+namespace jetrick_imu {
 
 BNO055I2CDriver::BNO055I2CDriver(std::string device_, int address_) {
     device = device_;

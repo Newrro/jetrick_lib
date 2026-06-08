@@ -1,3 +1,4 @@
+#include <jetrick_imu/imu_driver.h>
 #include <jetrick_imu/bno055/bno055_i2c_driver.h>
 #include <jetrick_imu/bno055/watchdog.h>
 #include <csignal>
@@ -14,17 +15,18 @@
 
 #include <memory>
 
-class BNO055I2CNode : public rclcpp::Node {
+class JetrickIMUNode : public rclcpp::Node {
 public:
-    BNO055I2CNode();
+    JetrickIMUNode();
     void run();
     bool readAndPublish();
     void stop();
     bool onSrvReset(const std::shared_ptr<std_srvs::srv::Trigger::Request> req,
                     std::shared_ptr<std_srvs::srv::Trigger::Response> res);
 private:
-    std::unique_ptr<imu_bno055::BNO055I2CDriver> imu;
+    std::unique_ptr<jetrick_imu::IMUDriver> imu;
 
+    std::string param_model;
     std::string param_device;
     int param_address;
     double param_rate;
@@ -46,19 +48,27 @@ private:
     int seq;
 };
 
-BNO055I2CNode::BNO055I2CNode()
-    : Node("bno055_node") {  // Initialize rate here
+JetrickIMUNode::JetrickIMUNode()
+    : Node("jetrick_imu_node") {
+    this->declare_parameter<std::string>("model", "bno055");
     this->declare_parameter<std::string>("device", "/dev/i2c-1");
-    this->declare_parameter<int>("address", BNO055_ADDRESS_A);
+    this->declare_parameter<int>("address", 0x28);
     this->declare_parameter<std::string>("frame_id", "imu");
     this->declare_parameter<double>("rate", 100.0);
 
+    this->get_parameter("model", param_model);
     this->get_parameter("device", param_device);
     this->get_parameter("address", param_address);
     this->get_parameter("frame_id", param_frame_id);
     this->get_parameter("rate", param_rate);
 
-    imu = std::make_unique<imu_bno055::BNO055I2CDriver>(param_device, param_address);
+    // Factory pattern to instantiate specific IMU driver
+    if (param_model == "bno055") {
+        imu = std::make_unique<jetrick_imu::BNO055I2CDriver>(param_device, param_address);
+    } else {
+        RCLCPP_ERROR(this->get_logger(), "Unsupported IMU model parameter: '%s'", param_model.c_str());
+        throw std::runtime_error("Unsupported IMU model");
+    }
 
     imu->init();
 
@@ -68,13 +78,13 @@ BNO055I2CNode::BNO055I2CNode()
     pub_temp = this->create_publisher<sensor_msgs::msg::Temperature>("temp", 10);
     pub_status = this->create_publisher<diagnostic_msgs::msg::DiagnosticStatus>("status", 10);
 
-    srv_reset = this->create_service<std_srvs::srv::Trigger>("reset", std::bind(&BNO055I2CNode::onSrvReset, this, std::placeholders::_1, std::placeholders::_2));
+    srv_reset = this->create_service<std_srvs::srv::Trigger>("reset", std::bind(&JetrickIMUNode::onSrvReset, this, std::placeholders::_1, std::placeholders::_2));
 
     seq = 0;
 
     current_status.level = 0;
-    current_status.name = "BNO055 IMU";
-    current_status.hardware_id = "bno055_i2c";
+    current_status.name = "Jetrick IMU";
+    current_status.hardware_id = param_model;
 
     diagnostic_msgs::msg::KeyValue calib_stat;
     calib_stat.key = "Calibration status";
@@ -109,7 +119,7 @@ BNO055I2CNode::BNO055I2CNode()
     rate = std::make_unique<rclcpp::Rate>(param_rate);
 }
 
-void BNO055I2CNode::run() {
+void JetrickIMUNode::run() {
     while (rclcpp::ok()) {
         rate->sleep();
         if (readAndPublish()) {
@@ -118,8 +128,8 @@ void BNO055I2CNode::run() {
     }
 }
 
-bool BNO055I2CNode::readAndPublish() {
-    imu_bno055::IMURecord record;
+bool JetrickIMUNode::readAndPublish() {
+    jetrick_imu::IMURecord record;
 
     try {
         record = imu->read();
@@ -190,7 +200,7 @@ bool BNO055I2CNode::readAndPublish() {
     return true;
 }
 
-void BNO055I2CNode::stop() {
+void JetrickIMUNode::stop() {
     RCLCPP_INFO(this->get_logger(), "Stopping");
     pub_data.reset();
     pub_raw.reset();
@@ -200,8 +210,9 @@ void BNO055I2CNode::stop() {
     srv_reset.reset();
 }
 
-bool BNO055I2CNode::onSrvReset(const std::shared_ptr<std_srvs::srv::Trigger::Request> req,
-                               std::shared_ptr<std_srvs::srv::Trigger::Response> res) {
+bool JetrickIMUNode::onSrvReset(const std::shared_ptr<std_srvs::srv::Trigger::Request> req,
+                                std::shared_ptr<std_srvs::srv::Trigger::Response> res) {
+    (void)req; // Suppress unused parameter warning
     if(!(imu->reset())) {
         throw std::runtime_error("chip reset failed");
         return false;
@@ -213,7 +224,7 @@ bool BNO055I2CNode::onSrvReset(const std::shared_ptr<std_srvs::srv::Trigger::Req
 
 int main(int argc, char *argv[]) {
     rclcpp::init(argc, argv);
-    auto node = std::make_shared<BNO055I2CNode>();
+    auto node = std::make_shared<JetrickIMUNode>();
     node->run();
     rclcpp::shutdown();
     return 0;

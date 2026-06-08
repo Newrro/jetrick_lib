@@ -17,14 +17,14 @@ include_directories(
   include
 )
 
-# BNO055 Node executable
-add_executable(bno055_i2c_node
+# Generic IMU Node executable
+add_executable(jetrick_imu_node
+  src/jetrick_imu_node.cpp
   src/bno055/bno055_i2c_driver.cpp
-  src/bno055/bno055_i2c_node_ros2.cpp
   src/bno055/watchdog.cpp
 )
 
-ament_target_dependencies(bno055_i2c_node
+ament_target_dependencies(jetrick_imu_node
   rclcpp
   sensor_msgs
   std_msgs
@@ -33,7 +33,7 @@ ament_target_dependencies(bno055_i2c_node
 )
 
 # Install rules
-install(TARGETS bno055_i2c_node
+install(TARGETS jetrick_imu_node
   DESTINATION lib/${PROJECT_NAME}
 )
 

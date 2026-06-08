@@ -11,7 +11,8 @@ class IMU:
         model_lower = model.lower()
         if model_lower in ["bno055", "bno005"]:
             package_name = "jetrick_imu"
-            executable_name = "bno055_i2c_node"
+            executable_name = "jetrick_imu_node"
+            model_param = "bno055"
         else:
             raise ValueError(f"Unsupported IMU model: {model}")
 
@@ -26,6 +27,7 @@ class IMU:
         self.driver_process = subprocess.Popen([
             "ros2", "run", package_name, executable_name,
             "--ros-args", 
+            "-p", f"model:={model_param}",
             "-p", f"device:=/dev/i2c-{bus}", 
             "-p", f"address:={addr_val}"
         ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
