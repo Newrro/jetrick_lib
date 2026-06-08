@@ -1,0 +1,10 @@
+{
+    "ROS2.distro": "humble",
+    "python.autoComplete.extraPaths": [
+        "/home/arjuna/arjuna_ws/install/lane_following/lib/python3.10/site-packages",
+        "/home/arjuna/arjuna_ws/install/camera_teaching/local/lib/python3.10/dist-packages",
+        "/home/arjuna/arjuna_ws/install/arjuna_motor_ops/lib/python3.10/site-packages",
+        "/opt/ros/humble/lib/python3.10/site-packages",
+        "/opt/ros/humble/local/lib/python3.10/dist-packages"
+    ]
+}
