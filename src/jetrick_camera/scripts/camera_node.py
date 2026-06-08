@@ -8,7 +8,7 @@ import depthai as dai
 
 import rclpy
 from rclpy.node import Node
-from sensor_msgs.msg import Image
+from sensor_msgs.msg import Image, CameraInfo
 from vision_msgs.msg import Detection2DArray, Detection2D, ObjectHypothesisWithPose
 from cv_bridge import CvBridge
 
@@ -86,6 +86,7 @@ class JetrickCameraNode(Node):
 
         # Initialize ROS 2 publishers
         self.pub_img = self.create_publisher(Image, 'color/image_raw', 10)
+        self.pub_info = self.create_publisher(CameraInfo, 'color/camera_info', 10)
         if self.enable_nn:
             self.pub_detections = self.create_publisher(Detection2DArray, 'detections', 10)
 
@@ -93,6 +94,9 @@ class JetrickCameraNode(Node):
         self.get_logger().info("Connecting to OAK-D device...")
         self.device = dai.Device(self.pipeline)
         self.get_logger().info("Connected! Starting publisher loops.")
+
+        # Get Camera Calibration Info
+        self.camera_info_msg = self.get_camera_info()
 
         # Queues
         self.rgbQueue = self.device.getOutputQueue(name="rgb", maxSize=4, blocking=False)
@@ -105,6 +109,65 @@ class JetrickCameraNode(Node):
         self.poll_thread.daemon = True
         self.poll_thread.start()
 
+    def get_camera_info(self):
+        try:
+            calibData = self.device.readCalibration()
+            # Specify the camera socket (CAM_A is the RGB camera)
+            socket = dai.CameraBoardSocket.CAM_A
+
+            # getCameraIntrinsics returns 3x3 matrix list of lists
+            intrinsics = calibData.getCameraIntrinsics(socket, self.rgb_width, self.rgb_height)
+
+            # getDistortionCoefficients returns a list of distortion coefficients
+            dist_coeffs = calibData.getDistortionCoefficients(socket)
+
+            # ROS 2 plumb_bob expects exactly 5 parameters (k1, k2, p1, p2, k3)
+            d = list(dist_coeffs)[:5]
+            while len(d) < 5:
+                d.append(0.0)
+
+            cam_info = CameraInfo()
+            cam_info.width = self.rgb_width
+            cam_info.height = self.rgb_height
+            cam_info.distortion_model = "plumb_bob"
+            cam_info.d = d
+
+            # K (3x3 intrinsic matrix)
+            cam_info.k = [
+                intrinsics[0][0], intrinsics[0][1], intrinsics[0][2],
+                intrinsics[1][0], intrinsics[1][1], intrinsics[1][2],
+                intrinsics[2][0], intrinsics[2][1], intrinsics[2][2]
+            ]
+
+            # R (3x3 rectification matrix, identity)
+            cam_info.r = [
+                1.0, 0.0, 0.0,
+                0.0, 1.0, 0.0,
+                0.0, 0.0, 1.0
+            ]
+
+            # P (3x4 projection matrix)
+            cam_info.p = [
+                intrinsics[0][0], intrinsics[0][1], intrinsics[0][2], 0.0,
+                intrinsics[1][0], intrinsics[1][1], intrinsics[1][2], 0.0,
+                intrinsics[2][0], intrinsics[2][1], intrinsics[2][2], 0.0
+            ]
+            return cam_info
+
+        except Exception as e:
+            self.get_logger().warn(f"Could not read calibration from device, using default pinhole approximations: {e}")
+            cam_info = CameraInfo()
+            cam_info.width = self.rgb_width
+            cam_info.height = self.rgb_height
+            cam_info.distortion_model = "plumb_bob"
+            cam_info.d = [0.0, 0.0, 0.0, 0.0, 0.0]
+            # Simple pinhole approximations
+            f = 0.5 * self.rgb_width
+            cam_info.k = [f, 0.0, self.rgb_width/2.0, 0.0, f, self.rgb_height/2.0, 0.0, 0.0, 1.0]
+            cam_info.r = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+            cam_info.p = [f, 0.0, self.rgb_width/2.0, 0.0, 0.0, f, self.rgb_height/2.0, 0.0, 0.0, 0.0, 1.0, 0.0]
+            return cam_info
+
     def poll_device(self):
         while rclpy.ok() and self.running:
             try:
@@ -116,6 +179,11 @@ class JetrickCameraNode(Node):
                 img_msg.header.stamp = self.get_clock().now().to_msg()
                 img_msg.header.frame_id = "camera_color_frame"
                 self.pub_img.publish(img_msg)
+
+                # Publish CameraInfo with matching headers
+                self.camera_info_msg.header.stamp = img_msg.header.stamp
+                self.camera_info_msg.header.frame_id = img_msg.header.frame_id
+                self.pub_info.publish(self.camera_info_msg)
 
                 # Fetch and publish detections
                 if self.enable_nn:
