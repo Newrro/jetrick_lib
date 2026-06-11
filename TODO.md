@@ -32,23 +32,23 @@ This file tracks the development progress of the `jetrick_lib` library, sensor i
 ## 📋 What to Do Next
 
 ### 1. Integrate Other Sensors
-- [ ] Research and design base drivers for other target sensors (e.g., LiDAR, Ultrasonic, Wheel Encoders).
-- [ ] Implement C++ and Python abstractions matching the IMU/Camera design patterns.
+- [x] Research and design base drivers for other target sensors (e.g., LiDAR, Ultrasonic, Wheel Encoders).
+- [x] Implement C++ and Python abstractions matching the IMU/Camera design patterns.
 
 ### 2. Navigation & Control Loops
-- [ ] Implement differential drive controllers / odometry publishers.
-- [ ] Connect sensor feedback to motor speed control loops.
+- [x] Implement differential drive controllers / odometry publishers.
+- [x] Connect sensor feedback to motor speed control loops.
 
 ---
 
 ## ✍️ Documentation Tasks
 
-- [ ] **API Reference Manual**:
-    - [ ] Document all C++ virtual driver base classes (e.g., `IMUDriver`).
-    - [ ] Document the Python wrapper APIs in `jetrick_py` (`IMU`, `Camera`).
-- [ ] **Hardware Setup & Calibration Guides**:
-    - [ ] Document udev rules setup for USB devices (like MyriadX).
-    - [ ] Document I2C bus wiring and permissions for hardware accessories (like BNO055).
-- [ ] **Launch & Visualization Guides**:
-    - [ ] Create ROS 2 launch files to start all sensors simultaneously.
-    - [ ] Create standard RViz configuration files (`.rviz`) for quick sensor suite inspection.
+- [x] **API Reference Manual**:
+    - [x] Document all C++ virtual driver base classes (e.g., `IMUDriver`).
+    - [x] Document the Python wrapper APIs in `jetrick_py` (`IMU`, `Camera`, `Motors`, `LIDAR`).
+- [x] **Hardware Setup & Calibration Guides**:
+    - [x] Document udev rules setup for USB devices (like MyriadX).
+    - [x] Document I2C bus wiring and permissions for hardware accessories (like BNO055).
+- [x] **Launch & Visualization Guides**:
+    - [x] Create ROS 2 launch files to start all sensors simultaneously.
+    - [x] Create standard RViz configuration files (`.rviz`) for quick sensor suite inspection.

@@ -8,6 +8,10 @@
   <license>TODO: License declaration</license>
 
   <depend>rclpy</depend>
+  <exec_depend>jetrick_imu</exec_depend>
+  <exec_depend>jetrick_camera</exec_depend>
+  <exec_depend>jetrick_motors</exec_depend>
+  <exec_depend>jetrick_lidar</exec_depend>
 
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>
