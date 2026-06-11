@@ -10,7 +10,7 @@ import rclpy
 from rclpy.node import Node
 from geometry_msgs.msg import Twist
 from std_msgs.msg import Int32, Bool, Float32
-from jetrick_py.motors import MotorConfig, I2CMotorController, DifferentialDrive, MechanumDrive
+from jetrick_motors import MotorConfig, I2CMotorController, DifferentialDrive, MechanumDrive
 import os
 
 class MotorDriverNode(Node):

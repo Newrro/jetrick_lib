@@ -16,10 +16,8 @@ class Camera:
         self.latest_detections = []
         self.bridge = CvBridge()
 
-        # Start the background Python driver node
-        self.node.get_logger().info("Launching OAK-D Pro camera driver node...")
         args = [
-            "ros2", "run", "jetrick_camera", "camera_node.py",
+            "ros2", "run", "jetrick_camera", "camera_node",
             "--ros-args",
             "-p", f"enable_nn:={enable_nn}",
             "-p", f"rgb_width:={rgb_width}",
